@@ -1,4 +1,4 @@
-module github.com/mannytzan/triagekit
+module github.com/mtb0x0/triagekit
 
 go 1.21.6
 

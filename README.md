@@ -14,7 +14,7 @@ It uses the included encoded-PowerShell rule, so you do not have to understand
 Sigma before proving the tool works.
 
 ```powershell
-git clone https://github.com/mannytzan/triagekit.git
+git clone https://github.com/mtb0x0/triagekit.git
 cd triagekit
 python -m venv .venv
 ./.venv/Scripts/Activate.ps1
@@ -133,7 +133,7 @@ in the roadmap.
 ### 1. Clone the repository
 
 ```powershell
-git clone https://github.com/mannytzan/triagekit.git
+git clone https://github.com/mtb0x0/triagekit.git
 cd triagekit
 ```
 
@@ -251,7 +251,7 @@ go run . help
 Users who do not want to configure Go and Python locally can use the repository's
 GitHub Actions workflow:
 
-1. Fork [mannytzan/triagekit](https://github.com/mannytzan/triagekit).
+1. Fork [mtb0x0/triagekit](https://github.com/mtb0x0/triagekit).
 2. Enable Actions in the fork if GitHub prompts for approval.
 3. Create a branch and add or edit a rule beneath `rules/`.
 4. Open a pull request against the fork's `main` branch.
