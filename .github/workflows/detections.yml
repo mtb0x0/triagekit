@@ -11,8 +11,11 @@ permissions:
 jobs:
   validate-and-convert:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -22,8 +25,11 @@ jobs:
           python-version: '3.12'
       - name: Install pinned Sigma toolchain
         run: python -m pip install -r requirements.txt
-      - run: go test ./...
+      - name: Run unit and synthetic detection fixtures
+        run: go test -v ./...
       - run: go vet ./...
+      - name: Test aggregate-only security summaries
+        run: python -m unittest discover -s scripts -p 'test_*.py'
       - run: go run . validate
       - name: Validate documented starter rules
         run: go run . validate -rules docs/examples
@@ -33,3 +39,5 @@ jobs:
         with:
           name: sigma-queries
           path: generated/
+          if-no-files-found: error
+          retention-days: 30

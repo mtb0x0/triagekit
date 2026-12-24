@@ -1,0 +1,48 @@
+# Synthetic process-creation records only. Strings are never executed.
+# A match indicates the observed behavior, not a malicious verdict.
+- name: encoded argument on Windows PowerShell
+  event:
+    Image: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+    CommandLine: 'powershell.exe -enc SYNTHETIC_TOKEN'
+  expect_match: true
+- name: long argument on PowerShell Core
+  event:
+    Image: 'C:\Program Files\PowerShell\7\pwsh.exe'
+    CommandLine: 'pwsh.exe -encodedcommand SYNTHETIC_TOKEN'
+  expect_match: true
+- name: mixed-case image and argument
+  event:
+    Image: 'C:\Windows\System32\WINDOWSPOWERSHELL\V1.0\POWERSHELL.EXE'
+    CommandLine: 'POWERSHELL-TEST -ENC SYNTHETIC_TOKEN'
+  expect_match: true
+- name: expected false positive from approved automation
+  event:
+    Image: 'C:\Program Files\PowerShell\7\pwsh.exe'
+    CommandLine: 'pwsh.exe -enc SYNTHETIC_ADMIN_TOKEN'
+  expect_match: true
+- name: ordinary PowerShell script
+  event:
+    Image: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+    CommandLine: 'powershell.exe -File approved-maintenance.ps1'
+  expect_match: false
+- name: unrelated executable with similar argument
+  event:
+    Image: 'C:\Program Files\Example\example.exe'
+    CommandLine: 'example.exe -enc SYNTHETIC_TOKEN'
+  expect_match: false
+- name: empty command line
+  event:
+    Image: 'C:\Program Files\PowerShell\7\pwsh.exe'
+    CommandLine: ''
+  expect_match: false
+- name: missing command-line telemetry
+  event:
+    Image: 'C:\Program Files\PowerShell\7\pwsh.exe'
+  expect_match: false
+- name: missing image telemetry
+  event:
+    CommandLine: 'powershell.exe -enc SYNTHETIC_TOKEN'
+  expect_match: false
+- name: completely missing fields
+  event: {}
+  expect_match: false
