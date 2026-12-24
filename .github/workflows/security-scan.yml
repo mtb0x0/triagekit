@@ -1,4 +1,4 @@
-name: Private Repository Security Scan
+name: Repository Security Scan (report only)
 
 on:
   push:
@@ -14,57 +14,37 @@ permissions:
 
 jobs:
   trivy:
-    name: Trivy filesystem scan
+    name: Trivy filesystem scan (HIGH/CRITICAL)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
 
       - name: Scan dependencies, secrets, and IaC with Trivy
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: 'v0.77.0'
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
-          limit-severities-for-sarif: true
-          format: sarif
-          output: trivy-results.sarif
+          format: json
+          output: ${{ runner.temp }}/trivy-results.json
           exit-code: "0"
           hide-progress: true
 
-      - name: Generate human-readable Trivy report
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,secret,misconfig
-          severity: HIGH,CRITICAL
-          format: table
-          output: trivy-report.txt
-          exit-code: "0"
-          hide-progress: true
-          skip-setup-trivy: true
+      # Full scanner reports may include secret matches and source snippets.
+      # Publish fixed-category counts rather than raw report contents.
+      - name: Add aggregate-only Trivy results to job summary
+        run: python3 scripts/summarize_security_results.py trivy "$RUNNER_TEMP/trivy-results.json" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Add Trivy results to job summary
-        if: always() && hashFiles('trivy-report.txt') != ''
-        run: |
-          echo '## Trivy HIGH/CRITICAL findings' >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          if [ -s trivy-report.txt ]; then cat trivy-report.txt >> "$GITHUB_STEP_SUMMARY"; else echo 'No HIGH or CRITICAL findings.' >> "$GITHUB_STEP_SUMMARY"; fi
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove temporary report
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/trivy-results.json"
 
-      - name: Retain Trivy SARIF report
-        if: always() && hashFiles('trivy-results.sarif') != ''
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: trivy-sarif
-          path: |
-            trivy-results.sarif
-            trivy-report.txt
-          retention-days: 30
-          if-no-files-found: error
   semgrep:
     name: Semgrep CE source analysis
     runs-on: ubuntu-latest
@@ -72,6 +52,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -82,26 +64,15 @@ jobs:
         run: python -m pip install --disable-pip-version-check semgrep==1.170.0
 
       - name: Scan source code with Semgrep CE
-        run: semgrep scan --config p/security-audit --sarif --output semgrep-results.sarif --metrics off
-
-      - name: Generate human-readable Semgrep report
-        run: semgrep scan --config p/security-audit --output semgrep-report.txt --metrics off
-
-      - name: Add Semgrep results to job summary
-        if: always() && hashFiles('semgrep-report.txt') != ''
         run: |
-          echo '## Semgrep CE findings' >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          if [ -s semgrep-report.txt ]; then cat semgrep-report.txt >> "$GITHUB_STEP_SUMMARY"; else echo 'No findings.' >> "$GITHUB_STEP_SUMMARY"; fi
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if ! semgrep scan --config p/security-audit --json --output "$RUNNER_TEMP/semgrep-results.json" --metrics off > "$RUNNER_TEMP/semgrep-scan.log" 2>&1; then
+            echo "Semgrep scan failed; reproduce locally to inspect details."
+            exit 1
+          fi
 
-      - name: Retain Semgrep SARIF report
-        if: always() && hashFiles('semgrep-results.sarif') != ''
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: semgrep-sarif
-          path: |
-            semgrep-results.sarif
-            semgrep-report.txt
-          retention-days: 30
-          if-no-files-found: error
+      - name: Add aggregate-only Semgrep results to job summary
+        run: python scripts/summarize_security_results.py semgrep "$RUNNER_TEMP/semgrep-results.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove temporary reports
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/semgrep-results.json" "$RUNNER_TEMP/semgrep-scan.log"

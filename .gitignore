@@ -23,6 +23,8 @@ reports/
 # Generated detection artifacts
 generated/
 .venv/
+__pycache__/
+*.py[cod]
 
 # Local configuration and credentials
 .env
